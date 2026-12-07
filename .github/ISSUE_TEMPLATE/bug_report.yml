@@ -1,0 +1,70 @@
+name: Bug report
+description: 报告可复现的问题或异常行为
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量提供可复现步骤；安全问题请走 SECURITY.md 中的私下报告渠道。
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 实际发生了什么？期望是什么？
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 运行 pnpm install
+        2. 运行 ...
+        3. 看到 ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      options:
+        - modules/kernel
+        - modules/app/server
+        - modules/app/cli
+        - plugins
+        - modules/server
+        - 前端（ui/src）
+        - UI Library（ui/ui-library）
+        - 单二进制 / 嵌入资源
+        - CI / 部署
+        - 文档
+        - 不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境信息
+      description: 操作系统、Node.js、pnpm 版本，以及相关日志或截图。
+      placeholder: |
+        OS: Windows 11
+        Go: 1.26.x
+        Node: v22.x
+        pnpm: 12.x
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 Issue，未发现重复问题
+          required: true
+        - label: 我已移除日志中的密钥、Token 等敏感信息
+          required: true

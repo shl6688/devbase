@@ -1,0 +1,8 @@
+{
+  "name": "default",
+  "displayName": "DevBase Default",
+  "description": "Go runtime with embedded React and dual-end plugins; split Vite dev mode.",
+  "frontend": "ui",
+  "server": "modules/server",
+  "plugins": ["@devbase/plugin-foundation"]
+}

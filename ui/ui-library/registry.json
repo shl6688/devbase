@@ -1,0 +1,9 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "devbase",
+  "homepage": "https://github.com/shl6688/devbase",
+  "include": [
+    "registry/lib/registry.json",
+    "registry/components/registry.json"
+  ]
+}

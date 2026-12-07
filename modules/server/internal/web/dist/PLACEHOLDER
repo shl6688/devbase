@@ -1,0 +1,4 @@
+This directory is a build artifact.
+
+Run `pnpm build:prod` to generate the UI and plugin assets here, then build the
+Go binary. The file is tracked so `go:embed all:dist` compiles on a clean checkout.
