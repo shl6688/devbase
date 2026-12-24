@@ -1,4 +1,0 @@
-# pnpm 12 keeps build-script approvals here even for a single-package repo.
-# This file does not declare a multi-package workspace.
-allowBuilds:
-  esbuild: true

@@ -1,10 +1,10 @@
 {
   "recommendations": [
-    "golang.go",
     "bradlc.vscode-tailwindcss",
     "dbaeumer.vscode-eslint",
     "editorconfig.editorconfig",
     "github.vscode-github-actions",
+    "golang.go",
     "redhat.vscode-yaml"
   ]
 }

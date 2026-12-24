@@ -1,0 +1,11 @@
+# The UBA dashboard is its own pnpm workspace root. ui-lib sits outside this
+# directory, so it is listed with a relative path: pnpm installs its
+# dependencies into ui/ui-lib/node_modules and the registry sources resolve
+# React and friends from there.
+packages:
+  - '../../../ui/ui-lib'
+
+# Only packages whose install scripts are required to build this app.
+allowBuilds:
+  esbuild: true
+  '@tailwindcss/oxide': true

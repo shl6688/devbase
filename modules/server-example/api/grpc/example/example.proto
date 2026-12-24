@@ -1,0 +1,28 @@
+// 应用内微服务之间的 gRPC 契约骨架，约定见 ../README.md。
+//
+// - 只用于应用内部服务之间的调用，不作为对外接口；对外契约在 api/rest/<domain>。
+// - 一个 domain 一个目录，本文件与生成的 example.pb.go / example_grpc.pb.go 一起入库。
+// - 改完本文件后执行 generate.sh 重新生成，不要手改生成文件。
+syntax = "proto3";
+
+package devbase.example.v1;
+
+option go_package = "github.com/shl6688/devbase/modules/server/api/grpc/example;examplepb";
+
+// ExampleService 演示内部服务契约的形状：一个 unary RPC。
+// 内部调用出错时用 status.Error(codes.Xxx, msg) 返回，不复用 server-sdk/errors 的 JSON 封装。
+service ExampleService {
+  // GetExample 按 id 读取一条示例记录；不存在时返回 codes.NotFound。
+  rpc GetExample(GetExampleRequest) returns (Example);
+}
+
+message GetExampleRequest {
+  int64 id = 1;
+}
+
+message Example {
+  int64 id = 1;
+  string name = 2;
+  // Unix 毫秒时间戳；内部契约默认只用 proto3 标量，避免额外引入 well-known 类型的 include 路径。
+  int64 updated_at_unix_ms = 3;
+}

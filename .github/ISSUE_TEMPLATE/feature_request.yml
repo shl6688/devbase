@@ -1,5 +1,5 @@
 name: Feature request
-description: 提出新的 SDK、插件、应用或工程化能力
+description: 提出新的运行时、UI 库或工程化能力
 title: "[Feature] "
 labels: ["enhancement"]
 body:
@@ -7,7 +7,6 @@ body:
     attributes:
       value: |
         当前仓库处于脚手架阶段。欢迎提出结构、边界和工程化方面的建议。
-
   - type: textarea
     id: problem
     attributes:
@@ -35,13 +34,10 @@ body:
     attributes:
       label: 影响范围
       options:
-        - Go runtime / kernel
-        - Go 插件
-        - 前端应用（ui/src）
-        - UI Library（ui/ui-library）
-        - 单二进制 / 嵌入资源
-        - 本地扩展（extensions）
-        - CLI
+        - 服务端运行时
+        - UI Library
+        - 数据 / 认证 / 静态资源
+        - 构建 / 交付
         - CI / 部署
         - 文档
         - 不确定

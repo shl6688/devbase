@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: "npm"
-    directory: "/ui"
+    directory: "/ui/ui-example"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -18,49 +18,20 @@ updates:
           - "patch"
 
   - package-ecosystem: "gomod"
-    directory: "/modules/kernel"
+    directory: "/modules/server-sdk"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
     labels:
       - "dependencies"
-      - "go"
 
   - package-ecosystem: "gomod"
-    directory: "/modules/app/server"
+    directory: "/modules/server-example"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
     labels:
       - "dependencies"
-      - "go"
-
-  - package-ecosystem: "gomod"
-    directory: "/modules/app/cli"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 3
-    labels:
-      - "dependencies"
-      - "go"
-
-  - package-ecosystem: "gomod"
-    directory: "/plugins/hello"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 3
-    labels:
-      - "dependencies"
-      - "go"
-
-  - package-ecosystem: "gomod"
-    directory: "/modules/server"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 3
-    labels:
-      - "dependencies"
-      - "go"
 
   - package-ecosystem: "github-actions"
     directory: "/"

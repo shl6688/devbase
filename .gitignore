@@ -1,20 +1,15 @@
 node_modules/
 .pnpm-store/
 
+ui/ui-example/public/r/
 dist/
 .build/
-.vite/
-.turbo/
-ui/ui-library/public/r/
-!modules/server/internal/web/dist/
-modules/server/internal/web/dist/*
-!modules/server/internal/web/dist/PLACEHOLDER
-coverage/
 *.tsbuildinfo
 
 *.exe
 *.test
 *.out
+
 storage/
 tmp/
 

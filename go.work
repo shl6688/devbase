@@ -1,8 +1,7 @@
-go 1.26
+go 1.26.0
 
 use (
-	./modules/cli
-	./modules/kernel
-	./modules/server
-	./plugins/foundation
+	./modules/server-example
+	./modules/server-sdk
+	./solutions/uba/server
 )

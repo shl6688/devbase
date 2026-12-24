@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "types": ["vite/client", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/lib/utils": ["../../../ui/ui-lib/registry/lib/utils.ts"],
+      "@/*": ["./src/*"],
+      "@ui/*": ["../../../ui/ui-lib/registry/*"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "../../ui/ui-lib/registry/**/*.ts",
+    "../../ui/ui-lib/registry/**/*.tsx",
+    "vite.config.ts"
+  ]
+}

@@ -1,279 +1,137 @@
 # 项目结构
 
-devbase 采用 **Go + JS/TS**：Go 是主运行时，前端与插件 client 代码在开发期由 Vite 提供，生产期构建后嵌入 Go 二进制。
+devbase 是 **Go 后端 + JS 前端的应用底座**：默认单体，可按服务拆分；契约先行，领域按 `api → service → dao` 分层。事实来源优先于文档：契约看 `openapi.yaml` / `.proto`，行为看代码。
 
-- **生产**：一个 Go 可执行文件，内嵌前端与插件 JS。
-- **开发**：Go Server 与 Vite 分开，JS 可热更新。
-- **插件**：Go 侧在 `plugins/<name>/`，client 入口在 `ui/src/plugins/<name>/`；Go 通过 import/注册表集成，client 通过 manifest + ESM chunk 加载。
-
-当前代码已具备 Go 运行时、React 前端、UI Library 和开发期分离；`go:embed` 静态资源已可用，插件 JS 链路仍是目标结构。
-
-## 顶层结构
+## 1. 目录
 
 ```text
-devbase/
-├── ui/                             # JS 应用与包管理
-│   ├── src/                        # React 应用
-│   │   ├── app-client/             # 插件 client 契约类型
-│   │   └── plugins/                # 插件的 client 入口
-│   ├── ui-library/                 # 组件源 + 预览站
-│   │   ├── registry.json
-│   │   ├── registry/
-│   │   ├── src/
-│   │   └── public/r/
-│   ├── components.json
-│   ├── .npmrc
-│   ├── .nvmrc
-│   ├── index.html
-│   ├── package.json
-│   ├── pnpm-lock.yaml
-│   ├── pnpm-workspace.yaml
-│   ├── tsconfig.json
-│   └── vite.config.ts
-│
-├── plugins/                        # 双端插件（Go 侧）
-│   └── foundation/
-│       ├── go.mod
-│       ├── plugin.go
-│       ├── plugin.json
-│       └── shared/
-│
-├── go.work                         # Go 多模块 workspace
-├── modules/                        # 运行时 Go module
-│   ├── kernel/                     # 插件契约、注册表、配置
-│   ├── server/                     # HTTP 运行时、静态资源、装配根与可执行程序
-│   │   ├── internal/plugins/       # 编译期插件注册表
-│   │   ├── internal/web/           # go:embed 静态资源
-│   │   └── cmd/devbase/            # 可执行程序入口
-│   └── cli/                        # devbase CLI
-│
-├── package.json                    # 根编排脚本
-├── templates/                      # 应用模板元数据
-└── docs/
+modules/server-sdk/         公共库（独立 module）
+  config/ errors/ httpx/ dblock/ migrations/ ui/
+modules/server-example/     基础应用案例：服务端骨架 + 任务 demo（独立 module）
+  api/rest/task/            OpenAPI 契约 + 生成代码
+  api/grpc/example/         内部 gRPC 契约模板 + 生成代码
+  server/                   chi router / 中间件 / Run / handler
+  service/ dao/             任务域业务与数据访问
+  cmd/devbase/              main、探针、迁移、demo 装配
+ui/ui-lib/                  registry 组件源、主题、cn
+ui/ui-example/              预览站（pnpm workspace 根）
+solutions/uba/              场景化应用案例：独立服务 + 仪表盘
+docs/                       架构、前端约束、UI registry 说明
+go.work / .golangci.yml / .env.example
 ```
 
-`modules/` 下只放 Go 服务端代码；前端与插件 client 一律在 `ui/`。
+## 2. 模块职责
 
-## 两种运行形态
+| 位置 | 职责 |
+| --- | --- |
+| `modules/server-sdk` | config、errors、httpx、MySQL 命名锁、可选迁移执行器、前端静态托管；核心包零第三方依赖 |
+| `modules/server-example` | 服务端骨架（`server/`）+ 任务 demo（api/service/dao）+ 探针 + 迁移 |
+| `solutions/uba/server` | 独立进程的 UBA 只读分析服务；自己的 ClickHouse、迁移、契约与 UI |
+| `solutions/uba/web` | UBA 仪表盘；开发期代理 `/api` |
+| `ui/ui-lib` | shadcn registry 源；无构建脚本 |
+| `ui/ui-example` | registry 预览站；负责组件验收 |
 
-### 生产
+依赖方向：`solutions → server-example → server-sdk`；前端只读 `ui/ui-lib/registry` 源码。
 
-```text
-devbase-server (single Go binary)
-  ├─ /api/*      插件路由
-  ├─ /health     健康检查
-  ├─ /assets/*   嵌入的前端静态资源
-  ├─ /plugins/*  嵌入的插件 JS chunks
-  └─ /*          index.html（SPA fallback）
-```
+`server-example` 是基础应用案例（服务端骨架 + 任务 demo），只演示分层与装配；`solutions/*` 是场景化应用案例。业务应用基于 `server-example` 的架构设计与 SDK 组件的最佳实践样例构建，业务各自独立。
 
-构建时把 `ui/dist/`（以及后续的 `plugins.json`、插件 chunk）复制到 `modules/server/internal/web/dist`，再由 `go:embed` 嵌入。部署只交付二进制与配置。
+`server-sdk/ui`：`UI_DIR` 优先（必须含 `index.html`）；否则按布局表 + 工作目录 / 可执行文件目录向上 4 级查找。`assets/` 长缓存，其余 `no-cache`；无扩展名路径回退 SPA；`/api/*` 未命中 404。
 
-### 开发
+## 3. 分层与边界
 
-```text
-Vite 5173
-  ├─ /             React app + 插件 client 入口（HMR）
-  ├─ /api/*  ────> Go 8080
-  └─ /health ────> Go 8080
-```
+| 层 | 位置 | 职责 |
+| --- | --- | --- |
+| api | REST：`api/rest/<domain>` + `server/rest/<domain>.go`；gRPC：`api/grpc/<domain>` + 生成代码 | 契约、路由 / 注册、编解码、错误映射 |
+| service | `service/<domain>.go` | 校验、领域规则、事务 |
+| dao | `dao/<domain>.go` | 参数化 SQL、扫描、错误收敛 |
 
-Go 只提供 API；修改前端或插件 client 入口由 Vite 热更新，不重编 Go。
+- 依赖只向下：api 可调 service / dao（只读直调），service 只调 dao，dao 不反向上层。
+- 同层按 domain 平铺、共用一个 package，类型带 domain 前缀；只有契约按 domain 建子目录。
+- REST 对外；gRPC 只用于应用内服务间，proto 与生成代码同目录入库，不挂服务端 router。
+- dao 是唯一 SQL 出口：不拼 SQL、不调 ORM、不开事务、不调用另一个 DAO；多表事务在 service。
+- 没有第二种存储实现前，不加 `Repository`、工厂或 Unit of Work。
+- `modules/server-example` 的 module path 是 `github.com/shl6688/devbase/modules/server`；`server` 包导入路径是 `.../modules/server/server`。`go -C` 用目录名，import 用 module path。
 
-## 前端应用 `ui/src/`
+细节见 [architecture.md](architecture.md) 第 3 节。
 
-```text
-ui/src/
-├── App.tsx
-├── main.tsx
-├── app-client/                      # 插件 client 契约（类型）
-├── plugins/                         # 各插件的 client 入口
-├── components/ui/                   # 从 ui/ui-library 安装的副本
-├── lib/utils.ts
-└── styles.css
-```
-
-- 页面、业务组件、API 请求放 `ui/src/`。
-- 插件 client 入口放 `ui/src/plugins/<name>/`。
-- 基础组件复用 `ui/src/components/ui/`。
-- 只通过 `/api`、`/health` 与 Go 通信。
-- 不新增 `apps/`、`packages/` 或第二个产品前端。
-
-## UI Library `ui/ui-library/`
-
-```text
-ui/ui-library/
-├── registry/
-│   ├── lib/
-│   └── components/                 # button/card/badge/dialog
-├── src/                            # 预览站
-└── public/r/                       # 生成的 registry JSON
-```
-
-- `registry/` 是组件源，`src/` 只是预览站。
-- 应用副本在 `ui/src/components/ui/`。
-- 开发工具，不进入生产二进制。
-
-## JS 包管理
-
-JS 相关包管理已经整体收进 `ui/`：
-
-- `ui/package.json`：依赖与前端脚本。
-- `ui/pnpm-lock.yaml`：唯一 lockfile。
-- `ui/node_modules/`：依赖安装目录。
-- `ui/pnpm-workspace.yaml`：只保存 `allowBuilds`，不是多包 workspace。
-- 根 `package.json`：只保留编排脚本，通过 `pnpm --dir ui` 调用。
-
-常用入口：
+## 4. 运行
 
 ```bash
-pnpm install:ui           # 在根目录安装 ui 依赖
-pnpm --dir ui add <pkg>   # 新增前端依赖
-cd ui && pnpm dev         # 也可以直接进入 ui
+go -C modules/server-example run ./cmd/devbase
 ```
 
-## Go 模块 `modules/`
+```text
+:8080 业务服务（chi + 中间件；有前端构建时托管 UI）
+:8081 探针（纯 HTTP：/healthz → ok、/readyz → ready）
+```
 
-| 路径 | 职责 |
+- 任务 demo 仅在 `DATABASE_DSN` 非空时挂载；表由启动迁移创建。`:memory:` 不共享 schema，会跳过。
+- 多进程是同一装配重复 N 次：每个服务独立 `PORT` / `HEALTH_PORT` / DSN / 迁移 / UI。UBA 用 `8090` / `8091`。
+- 完整 UBA 跑法见 [solutions/uba/README.md](../solutions/uba/README.md)。
+
+```bash
+DATABASE_DSN=file:devbase.db go -C modules/server-example run ./cmd/devbase
+curl -X POST http://127.0.0.1:8080/api/tasks -H 'Content-Type: application/json' -d '{"title":"first task"}'
+curl 'http://127.0.0.1:8080/api/tasks?status=todo&limit=20'
+
+pnpm -C ui/ui-example install && pnpm -C ui/ui-example dev   # 5174
+```
+
+## 5. 配置
+
+全部来自进程环境，默认值和校验见 [README 配置表](../README.md#配置) 与 [.env.example](../.env.example)。不读 `.env`；DSN 凭据由部署环境注入。
+
+## 6. 迁移
+
+- SQL 内嵌在各服务的 `migrations/`；goose 执行，版本表 `goose_db_version`。
+- `DATABASE_DSN` 按前缀选方言：`mysql://` / MySQL DSN → MySQL；`file:` / `sqlite:` / `sqlite3:` / `.db` → SQLite；`CLICKHOUSE_DSN` 单独选 ClickHouse。
+- 只前进，文件名 `NNNNN_description.sql`；不改已应用的迁移。MySQL 用命名锁串行化，SQLite 依赖文件锁，ClickHouse 用幂等 DDL。
+- 微服务下每个服务只跑自己的迁移，版本表也隔离。
+
+## 7. 验证
+
+```bash
+go -C modules/server-sdk vet ./... && go -C modules/server-sdk test ./...
+go -C modules/server-example vet ./... && go -C modules/server-example test ./...
+go -C solutions/uba/server vet ./... && go -C solutions/uba/server test ./...
+golangci-lint run ./modules/server-sdk/... ./modules/server-example/... ./solutions/uba/server/...
+
+pnpm -C ui/ui-example typecheck && pnpm -C ui/ui-example lint && pnpm -C ui/ui-example build
+pnpm -C solutions/uba/web typecheck && pnpm -C solutions/uba/web lint && pnpm -C solutions/uba/web build
+
+sh modules/server-example/api/rest/task/generate.sh
+sh modules/server-example/api/grpc/example/generate.sh   # 需 protoc
+sh solutions/uba/server/api/rest/analytics/generate.sh
+```
+
+CI 见 [.github/workflows/ci.yml](../.github/workflows/ci.yml)：Go vet / lint / build / test，预览站与 UBA 仪表盘各跑 typecheck / lint / build。
+
+## 8. UI 包管理
+
+- 两个 pnpm workspace 根：`ui/ui-example` 与 `solutions/uba/web`；`ui/ui-lib` 同时是成员，只有依赖清单。
+- `ui-lib` 无 lockfile / 构建脚本；依赖由消费方 install 到 `ui/ui-lib/node_modules`。
+- 主题与 `cn` 只有一份：`ui/ui-lib/styles.css` + `registry/lib/utils.ts`；两个前端只做 `@import` 与精确别名。
+- 根目录没有 JS 工程配置；ESLint 跟随各工程，两个应用的 `lint` 链到 `pnpm --filter @devbase/ui-lib lint`。
+
+## 9. 剥离数据能力
+
+生成无数据服务时按顺序删：
+
+1. `modules/server-sdk/migrations/`（含 `Resolve`）。
+2. demo 领域：`modules/server-example/api/`、`server/rest/`、`service/`、`dao/`、`cmd/devbase/demo.go`。
+3. `cmd/devbase/migrations.go` 与 `cmd/devbase/migrations/`，以及 `main.go` 里的 `applyMigrations` / `registerDemo`。
+4. 可选：`server-sdk/config` 的两个 DSN 字段、`server-sdk/dblock/`。
+5. `go -C modules/server-sdk mod tidy && go -C modules/server-example mod tidy`，确认驱动与 goose 从 `go.mod` 消失。
+
+## 10. 变更同步
+
+| 改动 | 同步 |
 | --- | --- |
-| `modules/kernel` | 插件接口、注册表、配置；最底层 |
-| `modules/server` | HTTP 运行时（chi 路由与可靠性中间件）、静态资源服务、插件装配与可执行程序 |
-| `modules/cli` | `devbase` CLI |
-| `plugins/foundation` | 参考插件（Go + client） |
-
-```text
-modules/server
-├── modules/kernel
-└── plugins/foundation
-    └── modules/kernel
-
-modules/cli           独立模块，后续读取 plugin.json
-```
-
-规则：
-
-- 插件只依赖 `kernel`，不依赖 `modules/server`。
-- 插件之间不互相 import。
-- `modules/server` 是唯一装配插件的地方。
-- 私有插件放 `extensions/<name>`，可复用 Go 能力放 `modules/libs/<name>`。
-- 新 module 必须加入 `go.work`，并补进 `ui/package.json` 的 `go:vet` / `go:test`。
-
-## 双端插件结构
-
-目标结构：
-
-```text
-plugins/<name>/                     # Go 侧
-├── go.mod
-├── plugin.go                       # Go：API/服务/生命周期
-├── plugin.json                     # 双端清单
-└── shared/                         # 跨端契约（可选）
-
-ui/src/plugins/<name>/              # client 侧
-└── index.tsx                       # 默认导出 ClientPlugin
-```
-
-- Go 通过 `import` + registry 进入二进制。
-- client 入口参与同一次 Vite 构建，产出 ESM chunk 并写入 `plugins.json`。
-- 应用只加载 manifest 中声明的 chunk，不在源码层拼接。
-- `plugin.json` 统一描述 server module/factory 与 client entry。
-
-当前 `foundation` 已有 `go.mod`、`plugin.go` 与 `plugin.json`；client 入口与 JS 构建链路尚未落地。
-
-## JS 资产管线
-
-```text
-ui/src/ + ui/src/plugins/*/
-        │
-        ▼
-Vite build
-  ├─ ui/dist/                        应用资源
-  ├─ plugins/<name>/index.js         插件 chunk
-  └─ plugins.json                    清单
-        │
-        ▼
-modules/server/internal/web/dist/    复制（生成，不提交）
-        │
-        ▼
-go -C modules/server build → 单二进制
-```
-
-- 每个插件一个 chunk，支持懒加载和缓存。
-- `react`、`react-dom` 由宿主提供（vendor chunk），插件 chunk 不重复打包。
-- 开发期 Vite 直接从源码加载；生产期从嵌入的 `/plugins/*` 加载。
-- 生产更新 JS 必须重新构建二进制；开发期才能不重编 Go 更新 JS。
-
-## 依赖与请求链路
-
-```text
-ui/src/ ── HTTP ──> modules/server ──> modules/kernel
-                              └──> plugins/*  ──> modules/kernel
-
-ui/ui-library/registry ── copy ──> ui/src/components/ui
-ui/src/plugins/*    ── build ──> plugins.json + chunk ──> embed
-```
-
-生产：
-
-```text
-Browser → devbase-server
-  ├─ /api/*    → plugin routes
-  ├─ /health   → health
-  ├─ /plugins/*→ embedded chunks
-  └─ /*        → index.html
-```
-
-开发：
-
-```text
-Browser → Vite 5173
-  ├─ /        → app + plugin HMR
-  ├─ /api/*   → Go 8080
-  └─ /health  → Go 8080
-```
-
-## 构建与部署
-
-| 命令 | 产物 | 状态 |
-| --- | --- | --- |
-| `pnpm build:web` | `ui/dist/` 应用前端 | 可用 |
-| `pnpm build:ui` | `ui/ui-library/dist` + registry | 可用 |
-| `pnpm build:server` | `.build/bin/devbase-server` | 可用 |
-| `pnpm build:cli` | `.build/bin/devbase-cli` | 可用 |
-| `pnpm build` | 以上全部 | 可用 |
-| `pnpm build:prod` | 前端资源 + 嵌入 + 单二进制（插件 chunk 待接入） | 可用 |
-
-目标单二进制构建：
-
-```text
-前端 + 插件 chunk
-  → copy 到 modules/server/internal/web/dist
-  → CGO_ENABLED=0 go build
-  → 单二进制
-```
-
-## 配置与约定
-
-- `go.work`：Go 多模块入口。
-- `ui/package.json`、`ui/pnpm-lock.yaml`、`ui/node_modules`：JS 依赖与包管理。
-- `ui/.npmrc`、`ui/.nvmrc`：npm 与 Node 版本配置。
-- `ui/pnpm-workspace.yaml`：只保存 pnpm 12 的 `allowBuilds`，不是多包 workspace。
-- `ui/components.json`：本地 shadcn registry。
-- `.env.example`：Go 运行时环境变量。
-- `AGENTS.md`：AI 代理协作规则。
-- `templates/`：应用模板元数据。
-
-## 代码放在哪里
-
-| 代码 | 位置 |
-| --- | --- |
-| 页面、业务组件、API 请求 | `ui/src/` |
-| 可复用基础组件 | `ui/ui-library/registry/components/`，再安装到 `ui/src/components/ui/` |
-| 插件 Go 代码 | `plugins/<name>/plugin.go` |
-| 插件 client 入口 | `ui/src/plugins/<name>/index.tsx`（目标） |
-| 插件双端清单 | `plugins/<name>/plugin.json`（目标） |
-| 可复用 Go 能力 | `modules/libs/<name>/` |
-| 当前部署私有插件 | `extensions/<name>/` |
-| 应用模板 | `templates/<name>/` |
-
-不要把业务代码直接写进 `modules/server`；它负责运行时、装配与嵌入资源。
+| 契约（REST / gRPC） | 先改 `openapi.yaml` / `.proto` → 重新生成 → 更新前端 `api.ts` / 文档 |
+| 业务领域 / 目录 | [architecture.md](architecture.md) 第 3 节、本文件 §1–§3 |
+| dao 边界 / 事务 / 错误 | 本文件 §3、[architecture.md](architecture.md) 第 3 节 |
+| 端口 / 探针 / 配置 | README 配置表、`.env.example`、本文件 §4 |
+| 迁移 | README / 本文件 §6 |
+| 交付形态 / 服务边界 / 网关 | [architecture.md](architecture.md) 第 4 节、README 状态表；新增服务补 `go.work`、CI 与模块表 |
+| UI 结构 / 依赖 / 组件 | [ui-lib.md](ui-lib.md)、[frontend.md](frontend.md)、CI；必要时更新本文件 §1 / §8 |
+| 视觉 token / 组件样式 | [DESIGN.md](../DESIGN.md)、[frontend.md](frontend.md) |

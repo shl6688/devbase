@@ -1,0 +1,176 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "items": [
+    {
+      "name": "button",
+      "type": "registry:ui",
+      "title": "Button",
+      "description": "Base UI button with primary, secondary and ghost variants.",
+      "dependencies": ["@base-ui/react", "class-variance-authority"],
+      "registryDependencies": ["utils"],
+      "files": [
+        {
+          "path": "button.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/button.tsx"
+        }
+      ]
+    },
+    {
+      "name": "card",
+      "type": "registry:ui",
+      "title": "Card",
+      "description": "Surface container with header, title, description and content slots.",
+      "registryDependencies": ["utils"],
+      "files": [
+        {
+          "path": "card.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/card.tsx"
+        }
+      ]
+    },
+    {
+      "name": "badge",
+      "type": "registry:ui",
+      "title": "Badge",
+      "description": "Compact status label with neutral, success, warning and danger tones.",
+      "dependencies": ["class-variance-authority"],
+      "registryDependencies": ["utils"],
+      "files": [
+        {
+          "path": "badge.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/badge.tsx"
+        }
+      ]
+    },
+    {
+      "name": "dialog",
+      "type": "registry:ui",
+      "title": "Dialog",
+      "description": "Accessible Base UI dialog with styled backdrop, popup and close button.",
+      "dependencies": ["@base-ui/react"],
+      "registryDependencies": ["@devbase/button", "utils"],
+      "files": [
+        {
+          "path": "dialog.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/dialog.tsx"
+        }
+      ]
+    },
+    {
+      "name": "input",
+      "type": "registry:ui",
+      "title": "Input",
+      "description": "Single-line text input with the theme's border, focus ring and invalid state.",
+      "registryDependencies": ["utils"],
+      "files": [
+        {
+          "path": "input.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/input.tsx"
+        }
+      ]
+    },
+    {
+      "name": "field",
+      "type": "registry:ui",
+      "title": "Field",
+      "description": "Form field layout: label, description and error message.",
+      "registryDependencies": ["utils"],
+      "files": [
+        {
+          "path": "field.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/field.tsx"
+        }
+      ]
+    },
+    {
+      "name": "alert",
+      "type": "registry:ui",
+      "title": "Alert",
+      "description": "Inline status message with a destructive tone for errors.",
+      "dependencies": ["class-variance-authority"],
+      "registryDependencies": ["utils"],
+      "files": [
+        {
+          "path": "alert.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/alert.tsx"
+        }
+      ]
+    },
+    {
+      "name": "password-input",
+      "type": "registry:ui",
+      "title": "Password Input",
+      "description": "Password input with a show/hide toggle and accessible labels.",
+      "registryDependencies": ["@devbase/input", "utils"],
+      "files": [
+        {
+          "path": "password-input.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/password-input.tsx"
+        }
+      ]
+    },
+    {
+      "name": "auth-page",
+      "type": "registry:ui",
+      "title": "Auth Page",
+      "description": "Split authentication page frame: form column plus optional aside, modeled on NocoBase's AuthSplitLayout.",
+      "registryDependencies": ["utils"],
+      "files": [
+        {
+          "path": "auth-page.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/auth-page.tsx"
+        }
+      ]
+    },
+    {
+      "name": "login-form",
+      "type": "registry:ui",
+      "title": "Login Form",
+      "description": "Username and password sign-in form with submitting and error states.",
+      "registryDependencies": [
+        "@devbase/alert",
+        "@devbase/button",
+        "@devbase/field",
+        "@devbase/input",
+        "@devbase/password-input",
+        "utils"
+      ],
+      "files": [
+        {
+          "path": "login-form.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/login-form.tsx"
+        }
+      ]
+    },
+    {
+      "name": "register-form",
+      "type": "registry:ui",
+      "title": "Register Form",
+      "description": "Username and password registration form with local confirmation check.",
+      "registryDependencies": [
+        "@devbase/alert",
+        "@devbase/button",
+        "@devbase/field",
+        "@devbase/input",
+        "utils"
+      ],
+      "files": [
+        {
+          "path": "register-form.tsx",
+          "type": "registry:ui",
+          "target": "src/components/ui/register-form.tsx"
+        }
+      ]
+    }
+  ]
+}

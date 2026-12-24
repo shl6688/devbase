@@ -1,0 +1,55 @@
+Third-party notice for the agent skills under .agents/skills/
+
+Source:    https://github.com/mattpocock/skills
+Upstream:  commit de544d8 (2026-12-10), "Revert #1577; out-of-scope entry for when docs land relative to code (#1578)"
+License:   MIT, Copyright (c) 2026 Matt Pocock (full text below)
+
+Included skills, copied from the upstream paths shown:
+
+  grilling            <- skills/productivity/grilling
+  writing-for-agents  <- skills/productivity/writing-for-agents
+  tdd                 <- skills/engineering/tdd
+  codebase-design     <- skills/engineering/codebase-design
+  code-review         <- skills/engineering/code-review
+  diagnosing-bugs     <- skills/engineering/diagnosing-bugs
+
+Upstream per-agent metadata directories (agents/openai.yaml and the like) were
+not copied: they only configure other harnesses' skill listings.
+
+Local changes, all in the copied bodies, nothing added beyond these:
+
+  code-review/SKILL.md   replaced the `/setup-matt-pocock-skills` and
+                         issue-tracker preamble with this repo's standards and
+                         spec sources; named AGENTS.md, docs/project.md and
+                         .github/CONTRIBUTING.md as mandatory standards sources.
+  tdd/SKILL.md           replaced the GLOSSARY.md/ADR pointer with
+                         docs/project.md and docs/architecture.md; the
+                         "call the Skill tool" phrasing now says to load the
+                         `codebase-design` skill.
+  diagnosing-bugs/SKILL.md  same GLOSSARY.md/ADR pointer replacement.
+  codebase-design/DESIGN-IT-TWICE.md  same vocabulary-source replacement.
+
+Everything else is upstream text verbatim, kept in English so it can be
+re-synced against the upstream repository.
+
+MIT License
+
+Copyright (c) 2026 Matt Pocock
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -16,4 +16,5 @@
 *.pdf binary
 
 dist/** linguist-generated=true
+ui-demo/public/r/** linguist-generated=true
 pnpm-lock.yaml linguist-generated=true

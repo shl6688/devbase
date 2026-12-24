@@ -1,254 +1,159 @@
-# 架构说明
+# 架构
 
-## 目标
+## 1. 结论
 
-- **Go 是主运行时**：HTTP、插件注册、静态资源服务、生命周期、未来的数据访问都在 Go。
-- **生产是单二进制**：前端构建产物与插件 JS 通过 `go:embed` 打进 Go 可执行文件。
-- **开发期分离**：Go 只提供 API，Vite 提供前端与插件 JS，支持 HMR/动态更新。
-- **插件是双端的**：插件同时包含 Go 与 JS/TS；Go 通过 import/注册表集成，JS 通过 manifest + ESM chunk 加载。
-- **组件有独立源**：`ui/ui-library/` 维护 shadcn registry 与预览站，应用保留安装副本。
-- **运行时 Go 模块在 `modules/`，插件 Go 模块在 `plugins/`**。
+devbase 是 **Go 后端 + JS 前端的应用底座**，统一架构和代码风格以提高可读性。默认模块化单体，可按业务边界拆成微服务；两种形态共用同一套分层、契约与前端资产。**进程边界是部署决策，不是架构原则。**
 
-## 两种交付形态
+| 形态 | 装配 | 适用 |
+| --- | --- | --- |
+| 模块化单体（默认） | 1 个进程 + 1 套 UI + 1 个库 | 团队小、跨域事务多、运维预算有限 |
+| 微服务 | N 个 module / 进程 + N 套数据 + 网关 / BFF（可选） | 边界稳定、需独立发布 / 扩缩容 / 数据隔离 |
 
-### 生产：单 Go 程序
+`modules/server-example` 是模板里的基础应用案例：服务端骨架 + 任务 demo，只演示分层与最小装配。`solutions/*` 是场景化应用案例，按真实场景独立成进程；`solutions/uba/server` 是其中之一。业务应用基于 `server-example` 的架构设计与 SDK 组件的最佳实践样例构建，业务各自独立。进程边界不改变按域纵向分层、依赖方向和契约方式。
 
-```text
-Browser
-  └─ devbase-server (Go)
-       ├─ /api/*      plugin routes
-       ├─ /health     health
-       ├─ /assets/*   embedded app assets
-       ├─ /plugins/*  embedded plugin chunks
-       └─ /*          index.html (SPA fallback)
-```
+## 2. 设计原则
 
-- `ui/dist/`、`plugins.json`、`plugins/<name>/*.js` 在构建期复制到 `modules/server/internal/web/dist`。
-- `modules/server/internal/web` 使用 `//go:embed all:dist`。
-- 部署只交付一个二进制和配置，不需要 Node 或静态文件目录。
-
-### 开发：Go + Vite 分离
-
-```text
-Browser
-  └─ Vite 5173
-       ├─ /              React app + plugin entries (HMR)
-       ├─ /api/*  ─────> Go 8080
-       └─ /health ─────> Go 8080
-```
-
-- Go 只提供 API。
-- 修改 `ui/src/`（含插件 client 入口）由 Vite HMR 生效，不重编 Go。
-- 插件 JS 可独立更新，便于联调。
-
-## 构建与嵌入
-
-```text
-pnpm build:prod（目标）
-  ├─ ui/dist/                        # 应用 HTML/JS/CSS
-  ├─ plugins/<name>/index.js        # 每插件独立 ESM chunk
-  └─ plugins.json                   # 插件清单
-        │
-        ▼
-modules/server/internal/web/dist/   # 构建期复制（生成目录，不提交）
-        │
-        ▼
-go -C modules/server build ./cmd/devbase
-  //go:embed all:dist → 单二进制
-```
-
-约束：
-
-- `go:embed` 只能嵌入 module 目录内的文件，所以必须先把构建产物复制到 `modules/server/internal/web/dist`。
-- 嵌入目录是生成物，加入 `.gitignore`。
-- 静态服务必须让 `/api/*`、`/health` 优先于 SPA fallback。
-- 生产更新 JS 需要重新构建二进制；开发期才支持不重编 Go 的动态 JS。
-
-**当前状态**：Go Server 尚未实现静态资源服务和 `go:embed`，前端仍由 Vite 提供。
-
-## 插件模型
-
-### 目录
-
-```text
-plugins/<name>/                    # Go 侧
-├── go.mod
-├── plugin.go                  # Go 侧
-├── plugin.json                # 双端清单
-└── shared/                    # 跨端契约（可选）
-
-ui/src/plugins/<name>/             # client 侧
-└── index.tsx                  # 默认导出 ClientPlugin
-```
-
-### Go 侧
-
-```go
-type Plugin interface {
-    Manifest() Manifest
-    Register(ctx context.Context, runtime *Runtime) error
-}
-```
-
-- 插件是独立 Go module，只依赖 `modules/kernel`。
-- `modules/server/internal/plugins/registry.go` import 并登记 factory。
-- 插件通过 `Runtime` 注入 logger、mux、config，不自行启动 HTTP server。
-- CLI 后续根据 `plugin.json` 生成注册表。
-
-### JS 侧
-
-参考 NocoBase 的 client plugin，而不是字符串拼接：
-
-1. 每个插件导出 `ClientPlugin` 工厂。
-2. 构建为独立 ESM chunk。
-3. 生成 `plugins.json`，包含 `name`、`version`、`entry`。
-4. 应用启动时读取清单，`import()` chunk，并调用 `ClientRuntime.use()`。
-5. `react`、`react-dom`、`@devbase/app-client` 由宿主提供，插件 chunk 不重复打包。
-6. 开发期 Vite 直接加载插件源码；生产期从嵌入的 `/plugins/*` 加载。
-
-目标清单：
-
-```json
-{
-  "plugins": [
-    {
-      "name": "@devbase/plugin-foundation",
-      "version": "0.1.0",
-      "entry": "/plugins/foundation/index.js"
-    }
-  ]
-}
-```
-
-当前 `ClientRuntime` 只有 `use()` 与 slot 注册；路由、菜单、设置页等扩展点待补。当前插件 `foundation` 也只有 Go 侧。
-
-### 为什么不是拼接
-
-- 拼接会丢失模块边界、懒加载和缓存。
-- NocoBase 的插件客户端是独立模块，由 app-client 统一加载。
-- ESM chunk + manifest 可以同时服务开发期 Vite 和生产期 `embed.FS`。
-- 共享 React 实例，避免多份运行时。
-
-## 与 NocoBase 的关系
-
-| NocoBase | devbase |
+| 原则 | 含义 |
 | --- | --- |
-| `packages/app/app-server` | `modules/server` |
-| `packages/app/app-client` | `ui/src/` + 目标 `ClientRuntime` |
-| `packages/app/app-cli` | `modules/cli` |
-| `packages/plugins/*`（client + server） | `plugins/*`（Go）+ `ui/src/plugins/*`（client） |
-| `package.json#nocobase` | `plugin.json`（目标） |
-| shadcn `ui-library` | `ui/ui-library/` |
-| 运行时 npm 安装 | Go 编译期注册 + JS 构建期嵌入 |
-| 多 npm 包客户端 | 单一 React 应用 + 插件 ESM chunk |
+| 先契约后实现 | REST 先 OpenAPI，gRPC 先 proto；handler 由契约生成，跨服务客户端也应生成（前端当前手工维护） |
+| 单向依赖 | solution → server-example → SDK；服务之间不 import 对方内部包 |
+| 按域纵向分层 | 每个域固定 api → service → dao；不按层拆服务 |
+| 数据所有权 | 只读写自己的库；单体内跨域也不绕过对方 service 直连 dao |
+| 骨架与领域分离 | 服务端骨架只管入口、中间件、生命周期、探针、静态托管 |
+| 显式失败 | 配置非法、迁移失败在启动期退出，不做半启动 |
 
-保留：应用运行时 + 可安装插件 + 统一 UI 组件。
-裁剪：每插件独立 npm 包、运行时动态安装、Node 服务端。
-
-## 目录
+## 3. 模块与分层
 
 ```text
-devbase/
-├── ui/                             # JS 应用与包管理
-│   ├── src/                        # React 应用
-│   ├── ui-library/                 # registry + 预览站
-│   ├── components.json
-│   ├── .npmrc
-│   ├── .nvmrc
-│   ├── index.html
-│   ├── package.json
-│   ├── pnpm-lock.yaml
-│   ├── tsconfig.json
-│   └── vite.config.ts
-│
-├── plugins/                        # 双端插件（Go 侧）
-│   └── foundation/
-│       ├── go.mod
-│       ├── plugin.go
-│       ├── plugin.json
-│       └── shared/
-│
-├── package.json                    # 根编排脚本
-│
-├── go.work
-├── modules/
-│   ├── kernel/                     # 插件契约、注册表、配置
-│   ├── app/
-│   │   ├── server/                 # HTTP 运行时、静态资源服务
-│   │   └── cli/
-│   └── server/
-│       └── internal/web/dist/      # 构建期嵌入（目标，生成）
-│
-├── templates/                       # 应用模板元数据
-├── docs/                           # 架构、项目结构
-└── .github/
+solutions/*  ──→  server-example  ──→  server-sdk
+（业务 / 服务）      （骨架 + demo）       （公共能力）
 ```
 
-## Go 模块图
+- `server-sdk`：config / errors / dblock / httpx / ui 只用标准库；migrations 引入 goose 与驱动，可整体剥离。
+- `server-example/server`：chi router、中间件、`Run`、`App.Mount`；不依赖任何 solution。
+- `solutions/*`：自己的契约、领域、dao、迁移与 `cmd`；可独立成进程。
+- `ui/ui-lib`：前端组件源；`ui/ui-example` 与 `solutions/*/web` 直接引用源码。
+
+`server` 包是模板里的服务端骨架，当前和 demo 同属 `server-example` module；UBA 直接 import 它属于代码复用细节，底座不把它单独发布成库。
+
+### 3.1 按域纵向分层
+
+| 层 | 位置 | 职责 | 不负责 |
+| --- | --- | --- | --- |
+| api | REST：`api/rest/<domain>` + `server/rest/<domain>.go`；gRPC：`api/grpc/<domain>` + 生成代码 | 契约、路由 / 注册、编解码、错误映射 | 业务规则、SQL |
+| service | `service/<domain>.go` | 校验、领域规则、事务编排 | HTTP 细节、SQL |
+| dao | `dao/<domain>.go` | 参数化 SQL、扫描、驱动错误收敛 | 业务规则、HTTP |
+
+- 依赖只向下：api 可调 service / dao（只读直调），service 只调 dao，dao 不反向上层。
+- 同层按 domain 平铺，共用一个 package，导出类型带 domain 前缀；只有契约按 domain 建子目录。
+- REST 对外；gRPC 只用于应用内服务间，不挂服务端 router，不对外暴露，契约与生成代码同目录入库。
+- **dao 是唯一 SQL 出口**：不拼 SQL、不调 ORM；不开事务、不调用另一个 DAO。多表事务在 service。
+- 没有第二种存储实现前，不加 `Repository`、工厂或 Unit of Work。
+
+### 3.2 只读直调
+
+没有业务规则的只读查询（统计、聚合、详情）允许 api → dao 跳过 service，SQL 仍只写在 dao；写路径、字段校验、事务仍走 service，跨域调用仍走对方 service。
+
+## 4. 交付形态
+
+### 4.1 模块化单体（默认）
+
+一个进程、一个二进制、一个前端构建；所有域通过 `App.Mount` 共享中间件链、数据库与迁移。跨域调用走对方 service，不跨过 service 直接调 dao；契约保留，作为未来拆分的边界。
+
+### 4.2 微服务
+
+**服务单元**：一个 module + 一个 `cmd` + 一个进程，拥有自己的业务域、库 / schema、迁移、OpenAPI / proto 与探针端口。按业务能力（bounded context）切，不按 api / service / dao 切。
+
+**路由**：对外 `/api/<service>/...`，对内 `/internal/...`。UBA 是例子：`/api/uba/v1/*`、`PORT=8090`、`HEALTH_PORT=8091`。
 
 ```text
-modules/server
-├── modules/kernel
-└── plugins/foundation
-    └── modules/kernel
-
-modules/cli       独立模块，后续读取 plugin.json
+浏览器
+  ├── 各服务托管自己的 UI：service A（UI + /api/a）、service B（UI + /api/b）
+  └── 网关 / BFF 托管 shell：/api/a → A、/api/b → B
 ```
 
-- 开发期通过 `go.work` 连接。
-- 本地依赖写 `require` + `replace`，脱离 workspace 也能构建。
-- 插件不依赖 `modules/server`。
+**服务间通信**：
 
-## 服务端生命周期
+- 对外 REST/OpenAPI；对内 REST 或 gRPC/proto。跨服务客户端应由契约生成，不手写 URL（前端当前仍手工维护）；路径带版本（`/api/<service>/v1/...`），破坏性变更升版本。
+- 错误沿用统一封装；`X-Request-Id` 入口生成 / 接收、出站传递，日志带 `service`。
+- 超时、重试、幂等键、熔断、outbox 由调用方或部署负责，SDK 不提供。
+- 不共享库，不做分布式事务；跨服务一致性用幂等 + 重试 + 补偿或事件（未实现）。
 
-1. `modules/server/cmd/devbase` 读取配置。
-2. 创建 `plugin.Registry`，登记编译期插件 factory。
-3. `app.New` 创建 `http.ServeMux` 和 `plugin.Runtime`。
-4. 逐个实例化插件，调用 `Manifest()` 与 `Register()`。
-5. 注册 API、静态资源与 SPA fallback（目标）。
-6. `app.Run` 监听端口，收到信号后优雅关闭。
+**数据**：每服务自有库 / schema 与迁移；共享实例时独立 database / schema，版本表也隔离；不能读别人的表；迁移随服务启动执行。
 
-`Runtime` 当前提供 `Logger`、`Mux`、`Config`、`AppName`、`AppVersion`。数据库、缓存、事件总线后续也通过 `Runtime` 注入。
+**前端**：一个产品一个 shell，相对路径 `/api/<service>/...`；静态产物由 Go、网关或 CDN 托管；优先同源，跨域在边缘处理 CORS。不要默认上微前端。
 
-## 前端边界
+**治理缺口（未实现）**：
 
-- 前端只有一个 React + Vite 应用，位于 `ui/`。
-- Tailwind 4 + Base UI + shadcn registry。
-- 页面、业务组件、请求封装在 `ui/src/`。
-- `ui/ui-library/registry` 是组件源，`ui/src/components/ui` 是安装副本。
-- 插件 JS 不单独发 npm 包，作为 ESM chunk 进入同一应用。
+| 能力 | 现状 |
+| --- | --- |
+| 网关 / BFF | 无；可用服务端骨架 + `httputil.ReverseProxy` 或外部网关 |
+| 服务发现 / 配置中心 | 无；用平台 DNS + 环境变量 |
+| 认证 / 授权 | 无；`httpx` 只有 Bearer 解析 |
+| 链路追踪 / 指标 | 无；只有 request id + `slog` |
+| 契约兼容检查 / 前端生成客户端 | 无；UBA 的 `api.ts` 是手工维护的 |
+| gRPC 运行时 | 只有契约模板，无服务端 / 客户端装配 |
+| 多进程本地编排 | 无；手动设 `PORT` / `HEALTH_PORT` / DSN |
 
-## 请求链路
+### 4.3 从单体到微服务
 
-生产：
+**拆分信号**：独立团队 / 变更节奏、资源画像差异、数据或合规隔离、发布被拖住、故障域影响关键业务。
+
+**拆分前**：契约已存在且消费者不 import 内部包；数据已按域隔离、无跨域事务；路由可按前缀切开；配置 / 迁移 / 探针 / CI 可独立跑；超时与重试已就位。
+
+**保持不变**：按域纵向分层、单向依赖、契约先行、错误封装、request id、dao 唯一 SQL 出口。
+
+**反模式**：按 api / service / dao 拆服务；多服务共用一个库；同步调用链拆分布式事务；先上服务网格 / 消息队列 / 配置中心。
+
+## 5. 运行形态
+
+启动顺序固定：读配置 → 迁移 → 解析 UI 目录 → 建 router / 中间件 → 装配领域 → 启动健康探针和业务服务 → 等关闭信号。
+
+- 业务服务基于 chi；领域通过 `App.Mount` 共享中间件链。
+- 健康探针独立端口、纯 `net/http`，不经过 chi；监听失败只记日志。
+- 迁移在监听前执行；DSN 为空则跳过；每个服务只跑自己的迁移。
+- UI 运行时查找，找不到只告警；关闭时 10s 优雅窗口后强制断开。
+
+单进程：一个二进制、一套 UI、一个库。多进程：N 个二进制，端口 / DSN / UI 各自配置；本地并行时不能用相同端口。UBA 用 `8090` / `8091`。
+
+## 6. 请求路径
+
+单体：中间件 → chi → api → service → dao → DB；只读可走 api → dao。探针不进这条链路。
+
+微服务：网关 / BFF 按 `/api/<service>` 反代，传 `X-Request-Id`；目标服务重复同一中间件链与纵向分层。跨进程 request id 需要出站方设置 header，当前没有 helper。
+
+未匹配路由按前端构建回退或 404；`/api/*` 未命中始终 404，避免返回 HTML。
+
+## 7. 关键取舍
+
+| 取舍 | 结论 |
+| --- | --- |
+| chi | 薄路由与中间件链，handler 仍是标准 `http.Handler`，生成代码不绑框架上下文 |
+| goose | 版本表 + forward-only；MySQL 命名锁、SQLite 文件锁、ClickHouse 幂等 DDL；迁移包可剥离 |
+| 探针独立端口 | 业务中间件 / 限流变更不影响探针；监听失败不拖垮业务服务 |
+| 稳定性参数 | 25s 请求超时、1 MiB 请求体、256 并发、10s 优雅关闭；服务端常量，不开放环境变量 |
+| 前端静态托管 | 不嵌入二进制，换 UI 不重编后端；代价是部署要放对目录 |
+| 默认单体、按需拆分 | 没有明确团队 / 负载 / 隔离需求时，单体代价更小；边界稳定再拆 |
+| 服务治理不进 SDK | 网关、发现、配置中心、消息队列、追踪属于部署 / 平台能力 |
+
+## 8. 错误、日志与可观测性
+
+- 错误统一 `server-sdk/errors` 的 Azure/ARM 封装；未知错误收敛 500，`cause` 只进日志。
+- 日志用 `log/slog` 输出 stdout；请求日志带 request id、method、path、status、bytes、duration；panic 由 recoverer 记录。
+- 跨进程沿用同一封装；下游 5xx 在网关 / 调用方映射 502 / 503；trace / metrics 未接入。
+
+## 9. 前端架构
+
+前端是“源码资产 + 静态产物”，与后端是两个独立构建单元；`ui/ui-lib` 是唯一组件源，不发布运行时包。
 
 ```text
-Browser
-  └─ devbase-server
-       ├─ /api/*    ──> plugin routes
-       ├─ /health   ──> health
-       ├─ /plugins/* ──> embedded chunks
-       └─ /*        ──> index.html
+ui/ui-lib              registry 源、主题、cn
+   ├─ ui/ui-example    预览站
+   └─ solutions/*/web  业务前端
+          ↓ build
+       dist/            Go / 网关 / CDN 托管
 ```
 
-开发：
+一个产品一个 shell；单体由同进程托管 shell + API，微服务由各服务自带 UI 或网关 / BFF 统一托管。表单组件只暴露 `onSubmit`，不绑定后端。
 
-```text
-Browser
-  └─ Vite 5173
-       ├─ /        app + plugin HMR
-       ├─ /api/*   ──> Go 8080
-       └─ /health  ──> Go 8080
-```
-
-## 当前实现差距
-
-- `go:embed` 静态资源服务已实现（应用资源；插件 chunk 未接入）。
-- API 中间件已切到 chi + httprate：request ID、panic 恢复、并发限制、限流、超时（504）、请求体上限（413）；统一错误信封与 OpenAPI 契约待补。
-- 插件 `plugin.json`、client 入口、JS 构建与 loader 未实现。
-- `plugins.json` 生成与插件 chunk 构建未实现。
-- 生产单二进制构建已可用（`pnpm build:prod`；插件 chunk 未接入）。
-- 开发期分离部署已可用。
-- UI Library 已可用。
-
-详见 [project.md](project.md) 与 [plugin-development.md](plugin-development.md)。
+视觉规范见 `DESIGN.md`，工程约束见 `docs/frontend.md`。

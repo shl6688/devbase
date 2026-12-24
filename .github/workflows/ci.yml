@@ -13,10 +13,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Build, lint, typecheck and test
+  go:
+    name: Go build, vet, lint and test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -25,7 +25,45 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26.x"
+          go-version-file: .go-version
+          cache-dependency-path: |
+            go.work
+            modules/server-sdk/go.sum
+            modules/server-example/go.sum
+            solutions/uba/server/go.sum
+
+      - name: Vet
+        run: |
+          go -C modules/server-sdk vet ./...
+          go -C modules/server-example vet ./...
+          go -C solutions/uba/server vet ./...
+
+      - name: Lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          args: ./modules/server-sdk/... ./modules/server-example/... ./solutions/uba/server/...
+
+      - name: Build
+        run: |
+          go -C modules/server-sdk build ./...
+          go -C modules/server-example build ./...
+          go -C solutions/uba/server build ./...
+
+      - name: Test
+        run: |
+          go -C modules/server-sdk test ./...
+          go -C modules/server-example test ./...
+          go -C solutions/uba/server test ./...
+
+  ui:
+    name: ui-example lint, typecheck and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -36,21 +74,52 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version-file: ui/.nvmrc
+          node-version-file: ui/ui-example/.nvmrc
           cache: pnpm
-          cache-dependency-path: ui/pnpm-lock.yaml
+          cache-dependency-path: ui/ui-example/pnpm-lock.yaml
 
-      - name: Install JavaScript dependencies
-        run: pnpm --dir ui install --frozen-lockfile
+      - name: Install dependencies
+        run: pnpm -C ui/ui-example install --frozen-lockfile
 
-      - name: Build
-        run: pnpm build
+      - name: Typecheck
+        run: pnpm -C ui/ui-example typecheck
 
       - name: Lint
-        run: pnpm lint
+        run: pnpm -C ui/ui-example lint
 
-      - name: Typecheck and vet
-        run: pnpm typecheck
+      - name: Build
+        run: pnpm -C ui/ui-example build
 
-      - name: Go tests
-        run: pnpm go:test
+  uba-web:
+    name: uba web lint, typecheck and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: solutions/uba/web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: solutions/uba/web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm -C solutions/uba/web install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm -C solutions/uba/web typecheck
+
+      - name: Lint
+        run: pnpm -C solutions/uba/web lint
+
+      - name: Build
+        run: pnpm -C solutions/uba/web build

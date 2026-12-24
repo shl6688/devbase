@@ -1,0 +1,65 @@
+# golangci-lint 统一配置：devbase 三个 Go module 共享（v2 格式，需 golangci-lint >= 2.0）。
+# 规则集与同级 devbox-infra 对齐：正确性 / 资源泄漏 / 安全，砍掉现代化与风格类噪声
+# （modernize/perfsprint/intrange/musttag 等）。配置放在仓库根，CI 从根目录
+# 一次覆盖三个 module；在 module 目录内执行也会向上找到本文件。
+# 文档：https://golangci-lint.run/usage/configuration/
+
+version: "2"
+
+run:
+  go: "1.26"
+  timeout: 10m
+  modules-download-mode: readonly
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  default: none
+  enable:
+    # 正确性基础
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - misspell
+    # 资源泄漏与 context
+    - bodyclose
+    - rowserrcheck
+    - sqlclosecheck
+    - noctx
+    - durationcheck
+    - copyloopvar
+    # 安全
+    - gosec
+    # 元检查（近静默，价值高）
+    - gocritic
+    # 领域（slog 日志调用）
+    - sloglint
+    - loggercheck
+  exclusions:
+    generated: lax
+    presets:
+      - common-false-positives
+      - legacy
+      - std-error-handling
+  settings:
+    errcheck:
+      check-type-assertions: true
+    gocritic:
+      disabled-checks:
+        - exitAfterDefer
+    gosec:
+      excludes:
+        - G404
+        - G306
+        - G101
+        - G402
+
+formatters:
+  enable:
+    - gofmt
+  exclusions:
+    generated: lax

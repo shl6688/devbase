@@ -1,0 +1,6 @@
+-- +goose NO TRANSACTION
+-- +goose Up
+CREATE TABLE IF NOT EXISTS mig_test_items (
+    id INT NOT NULL PRIMARY KEY,
+    tag VARCHAR(16) NOT NULL
+) ENGINE=InnoDB;

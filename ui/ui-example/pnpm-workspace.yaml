@@ -1,0 +1,13 @@
+# The JS side of this repository lives in ui/ui-example (workspace root) and
+# ui/ui-lib (the component package). ui-lib sits outside this directory, so it
+# is listed with a relative path: pnpm installs its dependencies into
+# ui/ui-lib/node_modules and the registry sources resolve React and friends
+# from there.
+packages:
+  - '../ui-lib'
+
+# pnpm records build-script approvals here. Keep the list minimal: only
+# packages whose install scripts are required to build ui-example.
+allowBuilds:
+  esbuild: true
+  '@tailwindcss/oxide': true
